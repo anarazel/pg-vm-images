@@ -156,13 +156,50 @@ jobs:
           env
 
 
-  # If the tests above pass, tag them as the latest
-  tag-containers:
-    name: Tag ${{matrix.variant}} for ${{matrix.debian_release}} as latest
-    needs: [setup, test-containers]
-    if: |
+  # Run postgres' own CI using the new containers. Only the jobs using the
+  # containers are run. Run after the cheap tests above, to not start the
+  # expensive tests for obviously broken containers.
+  #
+  # As 'uses' can't contain expressions, each postgres branch needs its own
+  # job, using that branch's version of the CI workflow. Everything else is
+  # shared via YAML anchors. As YAML anchors can't be used to override only
+  # part of a mapping, the label is passed via a single-entry matrix.
+  #
+  # To test another branch, copy one of the jobs and add it to the needs of
+  # tag-containers.
+  #
+  # FIXME: Prototype, uses a postgres fork's branches with workflow_call
+  # support. Once that is in postgres/postgres, switch to
+  # postgres/postgres/.github/workflows/pg-ci.yml@<branch> and add jobs for
+  # the other supported branches.
+  test-pg-master:
+    strategy: {matrix: {label: [master]}}
+    uses: anarazel/postgres/.github/workflows/pg-ci.yml@ci-workflow-call
+    name: &test_pg_name PG ${{matrix.label}}
+    needs: &test_pg_needs [setup, test-containers]
+    if: &test_pg_if |
       !cancelled() &&
       needs.test-containers.result == 'success'
+    with: &test_pg_with
+      label: ${{matrix.label}}
+      container_repo: ${{needs.setup.outputs.tag_base}}
+      container_tag: ${{needs.setup.outputs.date}}
+      os_only: sanitycheck linux compilerwarnings
+
+  test-pg-15:
+    strategy: {matrix: {label: [REL_15_STABLE]}}
+    uses: anarazel/postgres/.github/workflows/pg-ci.yml@ci-workflow-call-15
+    name: *test_pg_name
+    needs: *test_pg_needs
+    if: *test_pg_if
+    with: *test_pg_with
+
+
+  # If the tests above pass, tag them as the latest. Without an explicit if,
+  # that's the default.
+  tag-containers:
+    name: Tag ${{matrix.variant}} for ${{matrix.debian_release}} as latest
+    needs: [setup, test-pg-master, test-pg-15]
 
     runs-on: ubuntu-latest
 
