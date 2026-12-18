@@ -1,0 +1,22 @@
+# TESTING: Is a matrix expression accepted in jobs.<job_id>.uses?
+#
+# If not, this workflow fails validation when the run is created.
+
+name: test uses with matrix expression
+
+on: push
+
+jobs:
+  test-pg:
+    strategy:
+      matrix:
+        include:
+          - ref: ci-workflow-call
+            label: master
+          - ref: ci-workflow-call-15
+            label: REL_15_STABLE
+    name: PG ${{matrix.label}}
+    uses: anarazel/postgres/.github/workflows/pg-ci.yml@${{matrix.ref}}
+    with:
+      label: ${{matrix.label}}
+      os_only: sanitycheck

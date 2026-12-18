@@ -1,0 +1,20 @@
+# TESTING: Called by test-uses-inputs.yml.
+
+name: test uses with inputs expression, called
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      label:
+        type: string
+        required: true
+
+jobs:
+  test-pg:
+    uses: anarazel/postgres/.github/workflows/pg-ci.yml@${{inputs.ref}}
+    with:
+      label: ${{inputs.label}}
+      os_only: sanitycheck

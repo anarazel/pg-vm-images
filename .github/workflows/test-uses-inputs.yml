@@ -1,0 +1,23 @@
+# TESTING: Is an inputs expression accepted in jobs.<job_id>.uses, in a
+# reusable workflow called with a matrix?
+#
+# If not, this workflow fails validation when the run is created.
+
+name: test uses with inputs expression
+
+on: push
+
+jobs:
+  test-pg:
+    strategy:
+      matrix:
+        include:
+          - ref: ci-workflow-call
+            label: master
+          - ref: ci-workflow-call-15
+            label: REL_15_STABLE
+    name: PG ${{matrix.label}}
+    uses: ./.github/workflows/test-uses-inputs-called.yml
+    with:
+      ref: ${{matrix.ref}}
+      label: ${{matrix.label}}
